@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>إدارة المنتجات</title>
+  <style>
+    body { font-family: Arial, sans-serif; direction: rtl; background: #f7f7f7; margin: 0; padding: 20px; }
+    h1 { text-align: center; }
+    form, .product, .product-detail { background: #fff; padding: 15px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    form input, form textarea, form button { width: 100%; margin: 8px 0; padding: 10px; border: 1px solid #ddd; border-radius: 8px; }
+    form button { background: #28a745; color: #fff; border: none; cursor: pointer; }
+    .product img, .product video, .product-detail img, .product-detail video { max-width: 100%; margin-top: 10px; border-radius: 8px; }
+    .actions button { margin-left: 5px; padding: 5px 10px; border: none; border-radius: 5px; cursor: pointer; }
+    .edit-btn { background: #ffc107; color: #000; }
+    .delete-btn { background: #dc3545; color: #fff; }
+    .back-btn { background: #007bff; color: #fff; }
+  </style>
+</head>
+<body>
+  <h1>📦 إدارة منتجاتي</h1>
+
+  <form id="productForm">
+    <input type="text" id="name" placeholder="اسم المنتج" required>
+    <input type="number" id="price" placeholder="السعر" required>
+    <input type="text" id="location" placeholder="مكان المنتج" required>
+    <textarea id="description" placeholder="وصف المنتج"></textarea>
+    <input type="file" id="media" accept="image/*,video/*">
+    <button type="submit">💾 حفظ المنتج</button>
+  </form>
+
+  <div class="search-box">
+    <input type="text" id="search" placeholder="ابحث عن منتج بالاسم...">
+  </div>
+
+  <div id="products"></div>
+
+  <div id="productDetail" style="display:none;"></div>
+
+  <script>
+    const form = document.getElementById('productForm');
+    const productsDiv = document.getElementById('products');
+    const searchInput = document.getElementById('search');
+    const productDetail = document.getElementById('productDetail');
+
+    let products = JSON.parse(localStorage.getItem('products')) || [];
+
+    function saveProducts() {
+      localStorage.setItem('products', JSON.stringify(products));
+    }
+
+    function renderProducts() {
+      productsDiv.innerHTML = '';
+      products.forEach((p, index) => {
+        if (!p.name.toLowerCase().includes(searchInput.value.toLowerCase())) return;
+
+        const productEl = document.createElement('div');
+        productEl.className = 'product';
+        productEl.innerHTML = `
+          <h3>${p.name}</h3>
+          <p>💰 السعر: ${p.price}</p>
+          <p>📍 المكان: ${p.location}</p>
+          <p>${p.description}</p>
+          ${p.mediaType === 'image' ? `<img src="${p.media}">` : p.mediaType === 'video' ? `<video controls src="${p.media}"></video>` : ''}
+          <div class="actions">
+            <button class="edit-btn" onclick="editProduct(${index})">✏️ تعديل</button>
+            <button class="delete-btn" onclick="deleteProduct(${index})">🗑️ حذف</button>
+            <button class="back-btn" onclick="viewProduct(${index})">📄 عرض</button>
+          </div>
+        `;
+        productsDiv.appendChild(productEl);
+      });
+    }
+
+    function viewProduct(index) {
+      const p = products[index];
+      productDetail.style.display = 'block';
+      productsDiv.style.display = 'none';
+      form.style.display = 'none';
+      document.querySelector('.search-box').style.display = 'none';
+
+      productDetail.innerHTML = `
+        <div class="product-detail">
+          <h2>${p.name}</h2>
+          <p>💰 السعر: ${p.price}</p>
+          <p>📍 المكان: ${p.location}</p>
+          <p>${p.description}</p>
+          ${p.mediaType === 'image' ? `<img src="${p.media}">` : p.mediaType === 'video' ? `<video controls src="${p.media}"></video>` : ''}
+          <div class="actions">
+            <button class="edit-btn" onclick="editProduct(${index}, true)">✏️ تعديل</button>
+            <button class="delete-btn" onclick="deleteProduct(${index}, true)">🗑️ حذف</button>
+            <button class="back-btn" onclick="backToList()">⬅️ رجوع</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function backToList() {
+      productDetail.style.display = 'none';
+      productsDiv.style.display = 'block';
+      form.style.display = 'block';
+      document.querySelector('.search-box').style.display = 'block';
+      renderProducts();
+    }
+
+    function editProduct(index, fromDetail = false) {
+      const p = products[index];
+      document.getElementById('name').value = p.name;
+      document.getElementById('price').value = p.price;
+      document.getElementById('location').value = p.location;
+      document.getElementById('description').value = p.description;
+
+      deleteProduct(index, fromDetail);
+    }
+
+    function deleteProduct(index, fromDetail = false) {
+      products.splice(index, 1);
+      saveProducts();
+      if (fromDetail) backToList();
+      renderProducts();
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const reader = new FileReader();
+      const file = document.getElementById('media').files[0];
+
+      if (file) {
+        reader.onload = function() {
+          const mediaType = file.type.startsWith('image') ? 'image' : 'video';
+          products.push({
+            name: document.getElementById('name').value,
+            price: document.getElementById('price').value,
+            location: document.getElementById('location').value,
+            description: document.getElementById('description').value,
+            media: reader.result,
+            mediaType: mediaType
+          });
+          saveProducts();
+          renderProducts();
+          form.reset();
+        };
+        reader.readAsDataURL(file);
+      } else {
+        products.push({
+          name: document.getElementById('name').value,
+          price: document.getElementById('price').value,
+          location: document.getElementById('location').value,
+          description: document.getElementById('description').value,
+          media: null,
+          mediaType: null
+        });
+        saveProducts();
+        renderProducts();
+        form.reset();
+      }
+    });
+
+    searchInput.addEventListener('input', renderProducts);
+
+    renderProducts();
+  </script>
+</body>
+</html>
